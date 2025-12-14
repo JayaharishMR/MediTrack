@@ -1,33 +1,32 @@
 package com.airtribe.meditrack.entity;
 
+import com.airtribe.meditrack.enums.Severity;
 import com.airtribe.meditrack.exception.InvalidDataException;
 import com.airtribe.meditrack.util.IdGenerator;
 
 import java.io.Serializable;
 import java.time.LocalDate;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Objects;
 
 /**
  * Represents a medical condition in a patient's medical history.
- * This class provides structured storage for medical conditions with validation.
  *
- * Features:
- * - Immutable design with final fields
- * - Validation at construction time
- * - Serializable for persistence
- * - Cloneable for deep copying
+ * <p><strong>Version 2.0 Changes:</strong></p>
+ * <ul>
+ *   <li>Now uses Severity enum instead of String (type-safe)</li>
+ *   <li>Maintains backward compatibility with String-based constructor</li>
+ *   <li>Immutable design with final fields</li>
+ *   <li>Validation at construction time</li>
+ *   <li>Serializable for persistence</li>
+ *   <li>Cloneable for deep copying</li>
+ * </ul>
  *
+ * @author MediTrack Team
+ * @version 2.0
  */
 public class MedicalCondition implements Serializable, Cloneable {
 
     private static final long serialVersionUID = 1L;
-
-    /**
-     * Valid severity levels for medical conditions.
-     */
-    private static final List<String> VALID_SEVERITIES = Arrays.asList("MILD", "MODERATE", "SEVERE");
 
     /**
      * Unique identifier for this medical condition.
@@ -45,9 +44,10 @@ public class MedicalCondition implements Serializable, Cloneable {
     private final String conditionName;
 
     /**
-     * Severity level: MILD, MODERATE, or SEVERE.
+     * Severity level using type-safe enum.
+     * Possible values: MILD, MODERATE, SEVERE, CRITICAL
      */
-    private final String severity;
+    private final Severity severity;
 
     /**
      * Current treatment plan for the condition.
@@ -60,23 +60,40 @@ public class MedicalCondition implements Serializable, Cloneable {
     private final String notes;
 
     /**
-     * Constructs a new MedicalCondition with validation.
+     * Constructs a new MedicalCondition with enum-based severity (primary constructor).
      *
      * @param conditionName the name of the condition (cannot be null or empty)
      * @param diagnosisDate the date of diagnosis (cannot be null or in the future)
-     * @param severity the severity level (MILD, MODERATE, or SEVERE)
+     * @param severity the severity level enum (defaults to MODERATE if null)
+     * @param treatment the treatment plan (defaults to "Not specified" if null)
+     * @param notes additional notes (defaults to empty string if null)
+     * @throws InvalidDataException if any validation fails
+     */
+    public MedicalCondition(String conditionName, LocalDate diagnosisDate,
+                           Severity severity, String treatment, String notes) {
+        this.conditionId = IdGenerator.getInstance().generateConditionId();
+        this.diagnosisDate = validateDate(diagnosisDate);
+        this.conditionName = validateConditionName(conditionName);
+        this.severity = severity != null ? severity : Severity.MODERATE;
+        this.treatment = treatment != null ? treatment.trim() : "Not specified";
+        this.notes = notes != null ? notes.trim() : "";
+    }
+
+    /**
+     * Constructs a new MedicalCondition with string-based severity (backward compatibility).
+     *
+     * @param conditionName the name of the condition (cannot be null or empty)
+     * @param diagnosisDate the date of diagnosis (cannot be null or in the future)
+     * @param severity the severity level as string (e.g., "Mild", "Moderate")
      * @param treatment the treatment plan (defaults to "Not specified" if null)
      * @param notes additional notes (defaults to empty string if null)
      * @throws InvalidDataException if any validation fails
      */
     public MedicalCondition(String conditionName, LocalDate diagnosisDate,
                            String severity, String treatment, String notes) {
-        this.conditionId = IdGenerator.getInstance().generateConditionId();
-        this.diagnosisDate = validateDate(diagnosisDate);
-        this.conditionName = validateConditionName(conditionName);
-        this.severity = validateSeverity(severity);
-        this.treatment = treatment != null ? treatment.trim() : "Not specified";
-        this.notes = notes != null ? notes.trim() : "";
+        this(conditionName, diagnosisDate,
+             severity != null ? Severity.fromString(severity) : Severity.MODERATE,
+             treatment, notes);
     }
 
     /**
@@ -110,27 +127,6 @@ public class MedicalCondition implements Serializable, Cloneable {
         return name.trim();
     }
 
-    /**
-     * Validates the severity level.
-     *
-     * @param severity the severity to validate
-     * @return the validated severity in uppercase
-     * @throws InvalidDataException if severity is invalid
-     */
-    private String validateSeverity(String severity) {
-        if (severity == null) {
-            return "MODERATE"; // Default severity
-        }
-
-        String upperSeverity = severity.toUpperCase().trim();
-        if (!VALID_SEVERITIES.contains(upperSeverity)) {
-            throw new InvalidDataException(
-                "Invalid severity level: " + severity +
-                ". Must be one of: " + VALID_SEVERITIES
-            );
-        }
-        return upperSeverity;
-    }
 
     /**
      * Creates a deep copy of this MedicalCondition.
@@ -161,8 +157,22 @@ public class MedicalCondition implements Serializable, Cloneable {
         return conditionName;
     }
 
-    public String getSeverity() {
+    /**
+     * Gets the severity enum.
+     *
+     * @return the severity enum
+     */
+    public Severity getSeverityEnum() {
         return severity;
+    }
+
+    /**
+     * Gets the severity as string (for backward compatibility).
+     *
+     * @return the severity display name
+     */
+    public String getSeverity() {
+        return severity.getDisplayName();
     }
 
     public String getTreatment() {
