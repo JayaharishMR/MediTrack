@@ -1,5 +1,6 @@
 package com.airtribe.meditrack.entity;
 
+import com.airtribe.meditrack.enums.AppointmentStatus;
 import com.airtribe.meditrack.exception.InvalidDataException;
 import com.airtribe.meditrack.patterns.AppointmentObserver;
 import com.airtribe.meditrack.util.IdGenerator;
@@ -8,30 +9,28 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
 /**
  * Represents an Appointment in the MediTrack system.
  *
- * CRITICAL DESIGN FEATURES:
- * - Stores FULL Doctor and Patient object references (not just IDs)
- * - Implements 3-level deep copy: Appointment → Doctor, Patient → MedicalConditions
- * - Integrates Observer pattern for notifications
- * - transient observers list (not serialized)
+ * <p><strong>Version 2.0 Changes:</strong></p>
+ * <ul>
+ *   <li>Now uses AppointmentStatus enum instead of String (type-safe)</li>
+ *   <li>Maintains backward compatibility with String-based methods</li>
+ *   <li>Still stores FULL Doctor and Patient object references (not just IDs)</li>
+ *   <li>Implements 3-level deep copy: Appointment → Doctor, Patient → MedicalConditions</li>
+ *   <li>Integrates Observer pattern for notifications</li>
+ *   <li>transient observers list (not serialized)</li>
+ * </ul>
  *
+ * @author MediTrack Team
+ * @version 2.0
  */
 public class Appointment implements Serializable, Cloneable {
 
     private static final long serialVersionUID = 1L;
-
-    /**
-     * Valid appointment statuses.
-     */
-    private static final List<String> VALID_STATUSES = Arrays.asList(
-        "SCHEDULED", "COMPLETED", "CANCELLED"
-    );
 
     /**
      * Unique, immutable identifier for this appointment.
@@ -56,9 +55,10 @@ public class Appointment implements Serializable, Cloneable {
     private LocalDateTime appointmentDateTime;
 
     /**
-     * Current status: SCHEDULED, COMPLETED, or CANCELLED.
+     * Current status using type-safe enum.
+     * Possible values: SCHEDULED, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED, NO_SHOW
      */
-    private String status;
+    private AppointmentStatus status;
 
     /**
      * Purpose/reason for the appointment.
@@ -91,7 +91,7 @@ public class Appointment implements Serializable, Cloneable {
         this.patient = validatePatient(patient);
         this.appointmentDateTime = validateDateTime(dateTime);
         this.purpose = validatePurpose(purpose);
-        this.status = "SCHEDULED";
+        this.status = AppointmentStatus.SCHEDULED;
         this.notes = "";
         this.observers = new ArrayList<>();
     }
@@ -231,20 +231,27 @@ public class Appointment implements Serializable, Cloneable {
     /**
      * Updates the appointment status and notifies observers.
      *
-     * @param newStatus the new status (SCHEDULED, COMPLETED, or CANCELLED)
+     * @param newStatus the new status enum value
+     * @throws InvalidDataException if status is null
+     */
+    public void updateStatus(AppointmentStatus newStatus) {
+        if (newStatus == null) {
+            throw new InvalidDataException("Status cannot be null");
+        }
+
+        AppointmentStatus oldStatus = this.status;
+        this.status = newStatus;
+        notifyObservers("Status changed from " + oldStatus + " to " + newStatus);
+    }
+
+    /**
+     * Updates the appointment status from string (backward compatibility).
+     *
+     * @param newStatus the new status as string
      * @throws InvalidDataException if status is invalid
      */
     public void updateStatus(String newStatus) {
-        if (!VALID_STATUSES.contains(newStatus)) {
-            throw new InvalidDataException(
-                "Invalid status: " + newStatus +
-                ". Must be one of: " + VALID_STATUSES
-            );
-        }
-
-        String oldStatus = this.status;
-        this.status = newStatus;
-        notifyObservers("Status changed from " + oldStatus + " to " + newStatus);
+        updateStatus(AppointmentStatus.fromString(newStatus));
     }
 
     /**
@@ -266,14 +273,35 @@ public class Appointment implements Serializable, Cloneable {
      * Marks the appointment as completed.
      */
     public void complete() {
-        updateStatus("COMPLETED");
+        updateStatus(AppointmentStatus.COMPLETED);
     }
 
     /**
      * Cancels the appointment.
      */
     public void cancel() {
-        updateStatus("CANCELLED");
+        updateStatus(AppointmentStatus.CANCELLED);
+    }
+
+    /**
+     * Confirms the appointment.
+     */
+    public void confirm() {
+        updateStatus(AppointmentStatus.CONFIRMED);
+    }
+
+    /**
+     * Marks the appointment as in progress.
+     */
+    public void startAppointment() {
+        updateStatus(AppointmentStatus.IN_PROGRESS);
+    }
+
+    /**
+     * Marks the appointment as no-show.
+     */
+    public void markNoShow() {
+        updateStatus(AppointmentStatus.NO_SHOW);
     }
 
     // Getters and setters
@@ -306,21 +334,47 @@ public class Appointment implements Serializable, Cloneable {
         this.appointmentDateTime = validateDateTime(appointmentDateTime);
     }
 
-    public String getStatus() {
+    /**
+     * Gets the appointment status enum.
+     *
+     * @return the status enum
+     */
+    public AppointmentStatus getStatusEnum() {
         return status;
     }
 
     /**
-     * Sets the status directly without notification.
+     * Gets the appointment status as string (for backward compatibility).
+     *
+     * @return the status display name
+     */
+    public String getStatus() {
+        return status.getDisplayName();
+    }
+
+    /**
+     * Sets the status directly without notification (enum-based).
      * Use updateStatus() instead if you want to notify observers.
      *
-     * @param status the status to set
+     * @param status the status enum to set
+     * @throws InvalidDataException if status is null
      */
-    public void setStatus(String status) {
-        if (!VALID_STATUSES.contains(status)) {
-            throw new InvalidDataException("Invalid status: " + status);
+    public void setStatus(AppointmentStatus status) {
+        if (status == null) {
+            throw new InvalidDataException("Status cannot be null");
         }
         this.status = status;
+    }
+
+    /**
+     * Sets the status from string without notification (backward compatibility).
+     * Use updateStatus() instead if you want to notify observers.
+     *
+     * @param status the status string to set
+     * @throws InvalidDataException if status is invalid
+     */
+    public void setStatus(String status) {
+        this.status = AppointmentStatus.fromString(status);
     }
 
     public String getPurpose() {
