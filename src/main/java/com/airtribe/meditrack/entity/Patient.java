@@ -2,64 +2,53 @@ package com.airtribe.meditrack.entity;
 
 import com.airtribe.meditrack.exception.InvalidDataException;
 import com.airtribe.meditrack.util.IdGenerator;
+import com.airtribe.meditrack.util.Validator;
 
-import java.io.Serializable;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
  * Represents a Patient in the MediTrack system.
  *
- * Features:
- * - Immutable ID (final patientId)
- * - Structured medical history (List<MedicalCondition>)
- * - Deep copy cloning for all medical conditions
- * - Defensive copying to protect internal state
- * - Comprehensive validation
+ * <p>This class extends Person to inherit common person attributes (name, contact, email)
+ * and adds patient-specific attributes (age, blood group, medical history).</p>
  *
+ * <p><strong>Version 2.0 Changes:</strong></p>
+ * <ul>
+ *   <li>Now extends Person abstract class (eliminates code duplication)</li>
+ *   <li>Uses centralized Validator for validation</li>
+ *   <li>Implements Searchable interface (via Person)</li>
+ *   <li>Maintains deep copy semantics for medical history</li>
+ * </ul>
+ *
+ * <p><strong>Features:</strong></p>
+ * <ul>
+ *   <li>Immutable ID (final patientId from Person)</li>
+ *   <li>Structured medical history (List&lt;MedicalCondition&gt;)</li>
+ *   <li>Deep copy cloning for all medical conditions</li>
+ *   <li>Defensive copying to protect internal state</li>
+ *   <li>Comprehensive validation</li>
+ *   <li>Searchable for query operations</li>
+ * </ul>
+ *
+ * @author MediTrack Team
+ * @version 2.0
+ * @see Person
+ * @see MedicalCondition
  */
-public class Patient implements Serializable, Cloneable {
+public class Patient extends Person {
 
     private static final long serialVersionUID = 1L;
 
     /**
-     * Valid blood group types.
-     */
-    private static final List<String> VALID_BLOOD_GROUPS = Arrays.asList(
-        "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "UNKNOWN"
-    );
-
-    /**
-     * Unique, immutable identifier for this patient.
-     */
-    private final String patientId;
-
-    /**
-     * Patient's full name.
-     */
-    private String name;
-
-    /**
-     * Patient's age.
+     * Patient's age (0-150 years).
      */
     private int age;
 
     /**
-     * Patient's contact number (must be 10 digits).
-     */
-    private String contactNumber;
-
-    /**
-     * Patient's email address.
-     */
-    private String email;
-
-    /**
-     * Patient's blood group.
+     * Patient's blood group (A+, A-, B+, B-, AB+, AB-, O+, O-, UNKNOWN).
      */
     private String bloodGroup;
 
@@ -68,6 +57,8 @@ public class Patient implements Serializable, Cloneable {
      * This is the critical field that requires deep copying.
      */
     private List<MedicalCondition> medicalHistory;
+
+    // ==================== CONSTRUCTORS ====================
 
     /**
      * Constructs a new Patient with validation.
@@ -81,125 +72,50 @@ public class Patient implements Serializable, Cloneable {
      */
     public Patient(String name, int age, String contactNumber,
                    String email, String bloodGroup) {
-        this.patientId = IdGenerator.getInstance().generatePatientId();
-        this.name = validateName(name);
-        this.age = validateAge(age);
-        this.contactNumber = validateContact(contactNumber);
-        this.email = validateEmail(email);
-        this.bloodGroup = validateBloodGroup(bloodGroup);
+        // Call Person constructor for common fields
+        super(IdGenerator.getInstance().generatePatientId(), name, contactNumber, email);
+
+        // Validate and set patient-specific fields
+        this.age = Validator.validateAge(age);
+        this.bloodGroup = Validator.validateBloodGroup(bloodGroup);
         this.medicalHistory = new ArrayList<>();
     }
 
-    /**
-     * Validates the patient's name.
-     *
-     * @param name the name to validate
-     * @return the validated and trimmed name
-     * @throws InvalidDataException if name is null or empty
-     */
-    private String validateName(String name) {
-        if (name == null || name.trim().isEmpty()) {
-            throw new InvalidDataException("Patient name cannot be empty");
-        }
-        return name.trim();
-    }
-
-    /**
-     * Validates the patient's age (must be between 0 and 150).
-     *
-     * @param age the age to validate
-     * @return the validated age
-     * @throws InvalidDataException if age is out of range
-     */
-    private int validateAge(int age) {
-        if (age < 0 || age > 150) {
-            throw new InvalidDataException("Invalid age: " + age + ". Must be between 0 and 150.");
-        }
-        return age;
-    }
-
-    /**
-     * Validates the contact number (must be exactly 10 digits).
-     *
-     * @param contact the contact number to validate
-     * @return the validated contact number
-     * @throws InvalidDataException if contact is invalid
-     */
-    private String validateContact(String contact) {
-        if (contact == null || !contact.matches("\\d{10}")) {
-            throw new InvalidDataException("Contact number must be exactly 10 digits");
-        }
-        return contact;
-    }
-
-    /**
-     * Validates the email address format.
-     *
-     * @param email the email to validate
-     * @return the validated email
-     * @throws InvalidDataException if email format is invalid
-     */
-    private String validateEmail(String email) {
-        if (email == null || !email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
-            throw new InvalidDataException("Invalid email format");
-        }
-        return email.trim();
-    }
-
-    /**
-     * Validates the blood group.
-     *
-     * @param bloodGroup the blood group to validate
-     * @return the validated blood group
-     * @throws InvalidDataException if blood group is invalid
-     */
-    private String validateBloodGroup(String bloodGroup) {
-        if (bloodGroup == null) {
-            return "UNKNOWN";
-        }
-
-        String upper = bloodGroup.toUpperCase().trim();
-        if (!VALID_BLOOD_GROUPS.contains(upper)) {
-            throw new InvalidDataException(
-                "Invalid blood group: " + bloodGroup +
-                ". Must be one of: " + VALID_BLOOD_GROUPS
-            );
-        }
-        return upper;
-    }
+    // ==================== CLONING (DEEP COPY) ====================
 
     /**
      * Creates a deep copy of this Patient.
-     * This is a CRITICAL method demonstrating deep copy semantics.
      *
-     * Deep copy strategy:
-     * 1. Clone the Patient object itself (shallow copy of primitives/immutables)
-     * 2. Create a new ArrayList for medicalHistory
-     * 3. Clone each MedicalCondition and add to the new list
+     * <p><strong>CRITICAL METHOD:</strong> Demonstrates deep copy semantics.</p>
      *
-     * Result: Modifying the clone's medical history does NOT affect the original!
+     * <p>Deep copy strategy:</p>
+     * <ol>
+     *   <li>Clone the Patient object itself (shallow copy of primitives/immutables from Person)</li>
+     *   <li>Create a new ArrayList for medicalHistory</li>
+     *   <li>Clone each MedicalCondition and add to the new list</li>
+     * </ol>
+     *
+     * <p><strong>Result:</strong> Modifying the clone's medical history does NOT affect the original!</p>
      *
      * @return a deep copy of this patient
      */
     @Override
     public Patient clone() {
-        try {
-            // Step 1: Shallow clone the Patient object
-            Patient cloned = (Patient) super.clone();
+        // Step 1: Shallow clone the Patient object (uses Person.shallowClone())
+        Patient cloned = (Patient) shallowClone();
 
-            // Step 2: Create new ArrayList for medical history
-            cloned.medicalHistory = new ArrayList<>();
+        // Step 2: Create new ArrayList for medical history
+        cloned.medicalHistory = new ArrayList<>();
 
-            // Step 3: Deep copy each MedicalCondition
-            for (MedicalCondition condition : this.medicalHistory) {
-                cloned.medicalHistory.add(condition.clone());
-            }
-
-            return cloned;
-        } catch (CloneNotSupportedException e) {
-            throw new AssertionError("Cloneable not supported", e);
+        // Step 3: Deep copy each MedicalCondition
+        for (MedicalCondition condition : this.medicalHistory) {
+            cloned.medicalHistory.add(condition.clone());
         }
+
+        return cloned;
     }
+
+    // ==================== MEDICAL HISTORY MANAGEMENT ====================
 
     /**
      * Adds a medical condition to this patient's history.
@@ -215,8 +131,19 @@ public class Patient implements Serializable, Cloneable {
     }
 
     /**
+     * Removes a medical condition from this patient's history.
+     *
+     * @param condition the medical condition to remove
+     * @return true if the condition was removed, false if not found
+     */
+    public boolean removeMedicalCondition(MedicalCondition condition) {
+        return this.medicalHistory.remove(condition);
+    }
+
+    /**
      * Returns an unmodifiable view of the medical history.
-     * This is defensive programming - prevents external code from modifying the internal list.
+     *
+     * <p>This is defensive programming - prevents external code from modifying the internal list.</p>
      *
      * @return an unmodifiable list of medical conditions
      */
@@ -226,7 +153,8 @@ public class Patient implements Serializable, Cloneable {
 
     /**
      * Returns a deep copy of the medical history list.
-     * Each MedicalCondition in the returned list is a clone.
+     *
+     * <p>Each MedicalCondition in the returned list is a clone.</p>
      *
      * @return a new list with cloned medical conditions
      */
@@ -237,81 +165,140 @@ public class Patient implements Serializable, Cloneable {
     }
 
     /**
+     * Gets the count of medical conditions in history.
+     *
+     * @return number of medical conditions
+     */
+    public int getMedicalHistoryCount() {
+        return medicalHistory.size();
+    }
+
+    /**
+     * Checks if patient has any medical conditions in history.
+     *
+     * @return true if medical history is not empty
+     */
+    public boolean hasMedicalHistory() {
+        return !medicalHistory.isEmpty();
+    }
+
+    /**
+     * Checks if patient has a specific condition by name.
+     *
+     * @param conditionName the name of the condition to search for
+     * @return true if patient has this condition
+     */
+    public boolean hasCondition(String conditionName) {
+        if (conditionName == null || conditionName.trim().isEmpty()) {
+            return false;
+        }
+
+        String searchTerm = conditionName.toLowerCase();
+        return medicalHistory.stream()
+            .anyMatch(condition -> condition.getConditionName()
+                    .toLowerCase()
+                    .contains(searchTerm));
+    }
+
+    /**
+     * Gets all medical conditions with a specific severity level.
+     *
+     * @param severity the severity level to filter by
+     * @return list of conditions with matching severity
+     */
+    public List<MedicalCondition> getConditionsBySeverity(String severity) {
+        return medicalHistory.stream()
+            .filter(condition -> condition.getSeverity().equalsIgnoreCase(severity))
+            .collect(Collectors.toList());
+    }
+
+    /**
      * Clears all medical history.
-     * Use with caution!
+     *
+     * <p><strong>Warning:</strong> Use with caution! This permanently removes all medical history.</p>
      */
     public void clearMedicalHistory() {
         this.medicalHistory.clear();
     }
 
-    // Getters and setters with validation
+    // ==================== GETTERS ====================
 
+    /**
+     * Gets the patient ID.
+     *
+     * <p>Convenience method that delegates to Person.getId().</p>
+     *
+     * @return the patient ID
+     */
     public String getPatientId() {
-        return patientId;
+        return id; // Inherited protected field from Person
     }
 
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = validateName(name);
-    }
-
+    /**
+     * Gets the patient's age.
+     *
+     * @return age in years
+     */
     public int getAge() {
         return age;
     }
 
-    public void setAge(int age) {
-        this.age = validateAge(age);
-    }
-
-    public String getContactNumber() {
-        return contactNumber;
-    }
-
-    public void setContactNumber(String contactNumber) {
-        this.contactNumber = validateContact(contactNumber);
-    }
-
-    public String getEmail() {
-        return email;
-    }
-
-    public void setEmail(String email) {
-        this.email = validateEmail(email);
-    }
-
+    /**
+     * Gets the patient's blood group.
+     *
+     * @return blood group (e.g., "A+", "O-")
+     */
     public String getBloodGroup() {
         return bloodGroup;
     }
 
-    public void setBloodGroup(String bloodGroup) {
-        this.bloodGroup = validateBloodGroup(bloodGroup);
+    // ==================== SETTERS ====================
+
+    /**
+     * Sets the patient's age.
+     *
+     * @param age the age (0-150)
+     * @throws InvalidDataException if age is out of range
+     */
+    public void setAge(int age) {
+        this.age = Validator.validateAge(age);
     }
+
+    /**
+     * Sets the patient's blood group.
+     *
+     * @param bloodGroup the blood group
+     * @throws InvalidDataException if blood group is invalid
+     */
+    public void setBloodGroup(String bloodGroup) {
+        this.bloodGroup = Validator.validateBloodGroup(bloodGroup);
+    }
+
+    // ==================== OBJECT METHODS ====================
 
     /**
      * Checks equality based on patientId.
      *
+     * <p>Delegates to Person.equals() which compares based on ID.</p>
+     *
      * @param o the object to compare with
-     * @return true if the objects are equal, false otherwise
+     * @return true if the objects have the same ID, false otherwise
      */
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-        Patient patient = (Patient) o;
-        return Objects.equals(patientId, patient.patientId);
+        return super.equals(o);
     }
 
     /**
      * Returns the hash code based on patientId.
      *
+     * <p>Delegates to Person.hashCode() which hashes based on ID.</p>
+     *
      * @return the hash code
      */
     @Override
     public int hashCode() {
-        return Objects.hash(patientId);
+        return super.hashCode();
     }
 
     /**
@@ -322,7 +309,7 @@ public class Patient implements Serializable, Cloneable {
     @Override
     public String toString() {
         return "Patient{" +
-                "patientId='" + patientId + '\'' +
+                "patientId='" + id + '\'' +
                 ", name='" + name + '\'' +
                 ", age=" + age +
                 ", contactNumber='" + contactNumber + '\'' +
@@ -330,5 +317,72 @@ public class Patient implements Serializable, Cloneable {
                 ", bloodGroup='" + bloodGroup + '\'' +
                 ", medicalHistoryCount=" + medicalHistory.size() +
                 '}';
+    }
+
+    // ==================== BUSINESS LOGIC ====================
+
+    /**
+     * Checks if patient is a minor (under 18 years old).
+     *
+     * @return true if age is less than 18
+     */
+    public boolean isMinor() {
+        return age < 18;
+    }
+
+    /**
+     * Checks if patient is a senior (65 years or older).
+     *
+     * @return true if age is 65 or more
+     */
+    public boolean isSenior() {
+        return age >= 65;
+    }
+
+    /**
+     * Checks if patient is a pediatric case (under 12 years old).
+     *
+     * @return true if age is less than 12
+     */
+    public boolean isPediatric() {
+        return age < 12;
+    }
+
+    /**
+     * Gets a summary of the patient's medical history.
+     *
+     * @return formatted string with condition names
+     */
+    public String getMedicalHistorySummary() {
+        if (medicalHistory.isEmpty()) {
+            return "No medical history recorded";
+        }
+
+        return medicalHistory.stream()
+            .map(MedicalCondition::getConditionName)
+            .collect(Collectors.joining(", "));
+    }
+
+    /**
+     * Checks if blood type is compatible for donation with another blood type.
+     *
+     * <p>Basic compatibility check (simplified):</p>
+     * <ul>
+     *   <li>O- can donate to all</li>
+     *   <li>AB+ can receive from all</li>
+     *   <li>Same blood group is always compatible</li>
+     * </ul>
+     *
+     * @param recipientBloodGroup the recipient's blood group
+     * @return true if donation is potentially compatible
+     */
+    public boolean canDonateTo(String recipientBloodGroup) {
+        if (bloodGroup.equals("O-")) {
+            return true; // Universal donor
+        }
+        if (recipientBloodGroup.equals("AB+")) {
+            return true; // Universal recipient
+        }
+        return bloodGroup.equals(recipientBloodGroup);
     }
 }

@@ -62,7 +62,7 @@ public class MediTrackService {
      */
     public List<Doctor> findDoctorsBySpecialization(String specialization) {
         return doctorStore.stream()
-                .filter(doctor -> doctor.getSpecialization().equalsIgnoreCase(specialization))
+                .filter(doctor -> doctor.getSpecializationName().equalsIgnoreCase(specialization))
                 .sorted(Comparator.comparing(Doctor::getYearsOfExperience).reversed())
                 .collect(Collectors.toList());
     }
@@ -228,7 +228,7 @@ public class MediTrackService {
     public Map<String, Double> getAverageConsultationFeeBySpecialization() {
         return doctorStore.stream()
                 .collect(Collectors.groupingBy(
-                        Doctor::getSpecialization,
+                        Doctor::getSpecializationName,
                         Collectors.averagingDouble(Doctor::getConsultationFee)
                 ));
     }

@@ -46,7 +46,7 @@ public class CsvDataHandler {
                 writer.write(String.join(DELIMITER,
                         doctor.getDoctorId(),
                         escapeCsv(doctor.getName()),
-                        escapeCsv(doctor.getSpecialization()),
+                        escapeCsv(doctor.getSpecializationName()),
                         doctor.getContactNumber(),
                         doctor.getEmail(),
                         String.valueOf(doctor.getYearsOfExperience()),

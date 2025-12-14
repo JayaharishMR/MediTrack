@@ -1,272 +1,281 @@
 package com.airtribe.meditrack.entity;
 
+import com.airtribe.meditrack.enums.Specialization;
 import com.airtribe.meditrack.exception.InvalidDataException;
 import com.airtribe.meditrack.util.IdGenerator;
+import com.airtribe.meditrack.util.Validator;
 
-import java.io.Serializable;
 import java.util.Objects;
 
 /**
  * Represents a Doctor in the MediTrack system.
  *
- * Features:
- * - Immutable ID (final doctorId)
- * - Comprehensive validation for all fields
- * - Serializable for persistence
- * - Cloneable for defensive copying
- * - Encapsulation with private fields
+ * <p>This class extends Person to inherit common person attributes (name, contact, email)
+ * and adds doctor-specific attributes (specialization, experience, fee).</p>
  *
+ * <p><strong>Version 2.0 Changes:</strong></p>
+ * <ul>
+ *   <li>Now extends Person abstract class (eliminates code duplication)</li>
+ *   <li>Uses Specialization enum instead of String (type-safe)</li>
+ *   <li>Uses centralized Validator for validation</li>
+ *   <li>Implements Searchable interface (via Person)</li>
+ * </ul>
+ *
+ * <p><strong>Features:</strong></p>
+ * <ul>
+ *   <li>Immutable ID (final doctorId from Person)</li>
+ *   <li>Comprehensive validation for all fields</li>
+ *   <li>Serializable for persistence</li>
+ *   <li>Cloneable for defensive copying</li>
+ *   <li>Searchable for query operations</li>
+ * </ul>
+ *
+ * @author MediTrack Team
+ * @version 2.0
+ * @see Person
+ * @see Specialization
  */
-public class Doctor implements Serializable, Cloneable {
+public class Doctor extends Person {
 
     private static final long serialVersionUID = 1L;
 
     /**
-     * Unique, immutable identifier for this doctor.
+     * Doctor's area of specialization (e.g., CARDIOLOGY, NEUROLOGY).
+     * Uses type-safe enum instead of String.
      */
-    private final String doctorId;
+    private Specialization specialization;
 
     /**
-     * Doctor's full name.
-     */
-    private String name;
-
-    /**
-     * Doctor's area of specialization (e.g., "Cardiology", "Neurology").
-     */
-    private String specialization;
-
-    /**
-     * Doctor's contact number (must be 10 digits).
-     */
-    private String contactNumber;
-
-    /**
-     * Doctor's email address.
-     */
-    private String email;
-
-    /**
-     * Years of medical experience.
+     * Years of medical experience (0-70).
      */
     private int yearsOfExperience;
 
     /**
-     * Consultation fee charged by the doctor.
+     * Consultation fee charged by the doctor (₹0 - ₹100,000).
      */
     private double consultationFee;
 
     /**
      * Indicates whether the doctor is currently available for appointments.
+     * Defaults to true.
      */
     private boolean available;
 
+    // ==================== CONSTRUCTORS ====================
+
     /**
-     * Constructs a new Doctor with validation.
+     * Constructs a new Doctor with enum-based specialization (primary constructor).
+     *
+     * <p>This is the recommended constructor using type-safe Specialization enum.</p>
      *
      * @param name the doctor's name
-     * @param specialization the area of specialization
+     * @param specialization the area of specialization (enum)
      * @param contactNumber the contact number (must be 10 digits)
      * @param email the email address
      * @param yearsOfExperience years of experience (0-70)
-     * @param consultationFee consultation fee (must be positive)
+     * @param consultationFee consultation fee (₹0 - ₹100,000)
      * @throws InvalidDataException if any validation fails
      */
-    public Doctor(String name, String specialization, String contactNumber,
+    public Doctor(String name, Specialization specialization, String contactNumber,
                   String email, int yearsOfExperience, double consultationFee) {
-        this.doctorId = IdGenerator.getInstance().generateDoctorId();
-        this.name = validateName(name);
+        // Call Person constructor for common fields
+        super(IdGenerator.getInstance().generateDoctorId(), name, contactNumber, email);
+
+        // Validate and set doctor-specific fields
         this.specialization = validateSpecialization(specialization);
-        this.contactNumber = validateContact(contactNumber);
-        this.email = validateEmail(email);
-        this.yearsOfExperience = validateExperience(yearsOfExperience);
-        this.consultationFee = validateFee(consultationFee);
+        this.yearsOfExperience = Validator.validateExperience(yearsOfExperience);
+        this.consultationFee = Validator.validateConsultationFee(consultationFee);
         this.available = true; // Default to available
     }
 
     /**
-     * Validates the doctor's name.
+     * Constructs a new Doctor with string-based specialization (backward compatibility).
      *
-     * @param name the name to validate
-     * @return the validated and trimmed name
-     * @throws InvalidDataException if name is null or empty
+     * <p>This constructor accepts a String specialization and converts it to the
+     * appropriate enum value. Provided for backward compatibility with existing code.</p>
+     *
+     * @param name the doctor's name
+     * @param specialization the area of specialization (string, e.g., "Cardiology")
+     * @param contactNumber the contact number (must be 10 digits)
+     * @param email the email address
+     * @param yearsOfExperience years of experience (0-70)
+     * @param consultationFee consultation fee (₹0 - ₹100,000)
+     * @throws InvalidDataException if any validation fails
+     * @throws IllegalArgumentException if specialization string is invalid
      */
-    private String validateName(String name) {
-        if (name == null || name.trim().isEmpty()) {
-            throw new InvalidDataException("Doctor name cannot be empty");
-        }
-        return name.trim();
+    public Doctor(String name, String specialization, String contactNumber,
+                  String email, int yearsOfExperience, double consultationFee) {
+        this(name, Specialization.fromString(specialization), contactNumber,
+             email, yearsOfExperience, consultationFee);
     }
 
+    // ==================== VALIDATION ====================
+
     /**
-     * Validates the specialization.
+     * Validates the specialization enum.
      *
      * @param spec the specialization to validate
-     * @return the validated and trimmed specialization
-     * @throws InvalidDataException if specialization is null or empty
+     * @return the validated specialization
+     * @throws InvalidDataException if specialization is null
      */
-    private String validateSpecialization(String spec) {
-        if (spec == null || spec.trim().isEmpty()) {
-            throw new InvalidDataException("Specialization cannot be empty");
+    private Specialization validateSpecialization(Specialization spec) {
+        if (spec == null) {
+            throw new InvalidDataException("Specialization cannot be null");
         }
-        return spec.trim();
+        return spec;
     }
 
-    /**
-     * Validates the contact number (must be exactly 10 digits).
-     *
-     * @param contact the contact number to validate
-     * @return the validated contact number
-     * @throws InvalidDataException if contact is invalid
-     */
-    private String validateContact(String contact) {
-        if (contact == null || !contact.matches("\\d{10}")) {
-            throw new InvalidDataException("Contact number must be exactly 10 digits");
-        }
-        return contact;
-    }
-
-    /**
-     * Validates the email address format.
-     *
-     * @param email the email to validate
-     * @return the validated email
-     * @throws InvalidDataException if email format is invalid
-     */
-    private String validateEmail(String email) {
-        if (email == null || !email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
-            throw new InvalidDataException("Invalid email format");
-        }
-        return email.trim();
-    }
-
-    /**
-     * Validates years of experience (must be between 0 and 70).
-     *
-     * @param years the years to validate
-     * @return the validated years
-     * @throws InvalidDataException if years is out of range
-     */
-    private int validateExperience(int years) {
-        if (years < 0 || years > 70) {
-            throw new InvalidDataException("Years of experience must be between 0 and 70");
-        }
-        return years;
-    }
-
-    /**
-     * Validates the consultation fee (must be between 0 and 100,000).
-     *
-     * @param fee the fee to validate
-     * @return the validated fee
-     * @throws InvalidDataException if fee is out of range
-     */
-    private double validateFee(double fee) {
-        if (fee < 0 || fee > 100000) {
-            throw new InvalidDataException("Consultation fee must be between 0 and 100,000");
-        }
-        return fee;
-    }
+    // ==================== CLONING ====================
 
     /**
      * Creates a shallow clone of this Doctor.
-     * Since Doctor has no complex nested objects, shallow clone is sufficient.
+     *
+     * <p>Since Doctor has no complex nested objects, shallow clone is sufficient.
+     * Uses Person's shallowClone() method for consistent cloning behavior.</p>
      *
      * @return a clone of this doctor
      */
     @Override
     public Doctor clone() {
-        try {
-            return (Doctor) super.clone();
-        } catch (CloneNotSupportedException e) {
-            throw new AssertionError("Cloneable not supported", e);
-        }
+        return (Doctor) shallowClone();
     }
 
-    // Getters and setters with validation
+    // ==================== GETTERS ====================
 
+    /**
+     * Gets the doctor ID.
+     *
+     * <p>Convenience method that delegates to Person.getId().</p>
+     *
+     * @return the doctor ID
+     */
     public String getDoctorId() {
-        return doctorId;
+        return id; // Inherited protected field from Person
     }
 
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = validateName(name);
-    }
-
-    public String getSpecialization() {
+    /**
+     * Gets the specialization enum.
+     *
+     * @return the specialization
+     */
+    public Specialization getSpecialization() {
         return specialization;
     }
 
-    public void setSpecialization(String specialization) {
-        this.specialization = validateSpecialization(specialization);
+    /**
+     * Gets the specialization display name (for backward compatibility).
+     *
+     * <p>Useful for UI display and CSV export.</p>
+     *
+     * @return the specialization display name (e.g., "Cardiology")
+     */
+    public String getSpecializationName() {
+        return specialization.getDisplayName();
     }
 
-    public String getContactNumber() {
-        return contactNumber;
-    }
-
-    public void setContactNumber(String contactNumber) {
-        this.contactNumber = validateContact(contactNumber);
-    }
-
-    public String getEmail() {
-        return email;
-    }
-
-    public void setEmail(String email) {
-        this.email = validateEmail(email);
-    }
-
+    /**
+     * Gets years of experience.
+     *
+     * @return years of experience
+     */
     public int getYearsOfExperience() {
         return yearsOfExperience;
     }
 
-    public void setYearsOfExperience(int yearsOfExperience) {
-        this.yearsOfExperience = validateExperience(yearsOfExperience);
-    }
-
+    /**
+     * Gets consultation fee.
+     *
+     * @return consultation fee in INR
+     */
     public double getConsultationFee() {
         return consultationFee;
     }
 
-    public void setConsultationFee(double consultationFee) {
-        this.consultationFee = validateFee(consultationFee);
-    }
-
+    /**
+     * Checks if doctor is available.
+     *
+     * @return true if available, false otherwise
+     */
     public boolean isAvailable() {
         return available;
     }
 
+    // ==================== SETTERS ====================
+
+    /**
+     * Sets the specialization.
+     *
+     * @param specialization the new specialization
+     * @throws InvalidDataException if specialization is null
+     */
+    public void setSpecialization(Specialization specialization) {
+        this.specialization = validateSpecialization(specialization);
+    }
+
+    /**
+     * Sets the specialization from string (for backward compatibility).
+     *
+     * @param specialization the specialization name
+     * @throws IllegalArgumentException if specialization string is invalid
+     */
+    public void setSpecialization(String specialization) {
+        this.specialization = Specialization.fromString(specialization);
+    }
+
+    /**
+     * Sets years of experience.
+     *
+     * @param yearsOfExperience the years of experience (0-70)
+     * @throws InvalidDataException if value is out of range
+     */
+    public void setYearsOfExperience(int yearsOfExperience) {
+        this.yearsOfExperience = Validator.validateExperience(yearsOfExperience);
+    }
+
+    /**
+     * Sets consultation fee.
+     *
+     * @param consultationFee the consultation fee (₹0 - ₹100,000)
+     * @throws InvalidDataException if value is out of range
+     */
+    public void setConsultationFee(double consultationFee) {
+        this.consultationFee = Validator.validateConsultationFee(consultationFee);
+    }
+
+    /**
+     * Sets availability status.
+     *
+     * @param available true if available, false otherwise
+     */
     public void setAvailable(boolean available) {
         this.available = available;
     }
 
+    // ==================== OBJECT METHODS ====================
+
     /**
      * Checks equality based on doctorId.
      *
+     * <p>Delegates to Person.equals() which compares based on ID.</p>
+     *
      * @param o the object to compare with
-     * @return true if the objects are equal, false otherwise
+     * @return true if the objects have the same ID, false otherwise
      */
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-        Doctor doctor = (Doctor) o;
-        return Objects.equals(doctorId, doctor.doctorId);
+        return super.equals(o);
     }
 
     /**
      * Returns the hash code based on doctorId.
      *
+     * <p>Delegates to Person.hashCode() which hashes based on ID.</p>
+     *
      * @return the hash code
      */
     @Override
     public int hashCode() {
-        return Objects.hash(doctorId);
+        return super.hashCode();
     }
 
     /**
@@ -277,14 +286,59 @@ public class Doctor implements Serializable, Cloneable {
     @Override
     public String toString() {
         return "Doctor{" +
-                "doctorId='" + doctorId + '\'' +
+                "doctorId='" + id + '\'' +
                 ", name='" + name + '\'' +
-                ", specialization='" + specialization + '\'' +
+                ", specialization=" + specialization +
                 ", contactNumber='" + contactNumber + '\'' +
                 ", email='" + email + '\'' +
                 ", yearsOfExperience=" + yearsOfExperience +
                 ", consultationFee=" + consultationFee +
                 ", available=" + available +
                 '}';
+    }
+
+    // ==================== BUSINESS LOGIC ====================
+
+    /**
+     * Checks if this doctor can handle a specific specialization.
+     *
+     * @param spec the specialization to check
+     * @return true if doctor's specialization matches
+     */
+    public boolean hasSpecialization(Specialization spec) {
+        return this.specialization == spec;
+    }
+
+    /**
+     * Checks if doctor has minimum required experience.
+     *
+     * @param minimumYears the minimum years required
+     * @return true if doctor meets or exceeds the requirement
+     */
+    public boolean hasMinimumExperience(int minimumYears) {
+        return this.yearsOfExperience >= minimumYears;
+    }
+
+    /**
+     * Checks if consultation fee is within a budget range.
+     *
+     * @param maxBudget the maximum budget
+     * @return true if fee is within budget
+     */
+    public boolean isWithinBudget(double maxBudget) {
+        return this.consultationFee <= maxBudget;
+    }
+
+    /**
+     * Calculates the total cost for multiple consultations.
+     *
+     * @param numberOfConsultations number of consultations
+     * @return total cost
+     */
+    public double calculateTotalFee(int numberOfConsultations) {
+        if (numberOfConsultations < 0) {
+            throw new IllegalArgumentException("Number of consultations cannot be negative");
+        }
+        return this.consultationFee * numberOfConsultations;
     }
 }
