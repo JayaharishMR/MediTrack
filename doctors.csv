@@ -1,0 +1,4 @@
+DoctorID,Name,Specialization,Contact,Email,Experience,Fee,Available
+DOC-001021,Dr. Amit Sharma,Cardiology,9876543210,amit@hospital.com,12,1500.0,true
+DOC-001023,Dr. Rajesh Kumar,Cardiology,9876543212,rajesh@hospital.com,15,2000.0,true
+DOC-001022,Dr. Priya Patel,Neurology,9876543211,priya@hospital.com,8,1800.0,true

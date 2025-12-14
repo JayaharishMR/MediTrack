@@ -1,0 +1,4 @@
+PatientID,Name,Age,Contact,Email,BloodGroup,MedicalHistoryCount
+PAT-001024,Rahul Verma,45,9123456789,rahul@email.com,O+,1
+PAT-001025,Sneha Reddy,32,9123456790,sneha@email.com,A+,1
+PAT-001026,Vikram Singh,28,9123456791,vikram@email.com,B+,0
